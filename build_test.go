@@ -573,7 +573,7 @@ func TestBuild(t *testing.T) {
 			emuCheck(t, options)
 			runTest("cgo/", options, t, nil, nil)
 		})
-		for _, target := range []string{"linux/386", "linux/amd64", "linux/arm64", "riscv-qemu"} {
+		for _, target := range []string{"linux/386", "linux/amd64", "linux/arm/6", "linux/arm64", "linux/mips/hardfloat", "riscv-qemu"} {
 			t.Run("cgo-framepointer-"+target, func(t *testing.T) {
 				t.Parallel()
 				options := optionsFromTarget(target, sema)
