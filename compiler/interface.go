@@ -2053,7 +2053,8 @@ func (c *context) getInterfaceInvokeWrapper(fn *ssa.Function, llvmFnType llvm.Ty
 	}
 
 	// Does this method even need any wrapping?
-	if len(expandedReceiverType) == 1 && receiverType.TypeKind() == llvm.PointerTypeKind {
+	// Exported methods do, because they follow the C calling convention.
+	if len(expandedReceiverType) == 1 && receiverType.TypeKind() == llvm.PointerTypeKind && !exported {
 		// Nothing to wrap.
 		// Casting a function signature to a different signature and calling it
 		// with a receiver pointer bitcasted to *i8 (as done in calls on an

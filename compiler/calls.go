@@ -24,6 +24,8 @@ type paramInfo struct {
 	elemSize uint64     // size of pointer element type, or 0 if this isn't a pointer
 	maxLen   uint64     // maximum value of a slice or string length, or 0 if this isn't one
 	flags    paramFlags // extra flags for this parameter
+
+	extension string // signext or zeroext for small integers in some C functions
 }
 
 // paramFlags identifies parameter attributes for flags. Most importantly, it

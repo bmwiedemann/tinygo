@@ -187,6 +187,20 @@ __attribute__((noinline)) int *returnArgument(int *p) {
 	return p;
 }
 
+__attribute__((noinline)) long widenInt(int n) {
+	return n;
+}
+
+long addStruct(int n, smallStruct s) {
+	return n + (long)s.a;
+}
+
+int truncate64(long long n);
+
+__attribute__((noinline)) int callTruncate(long long n) {
+	return truncate64(n) == 5;
+}
+
 int weakValue = 2;
 
 int weakFunc(void) {

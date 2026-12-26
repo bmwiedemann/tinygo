@@ -107,6 +107,49 @@ const (
 	allocKindAligned
 )
 
+// integerExtension returns the attribute for a small integer in a C function.
+// https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc
+func (c *context) integerExtension(typ types.Type) string {
+	basic, ok := typ.Underlying().(*types.Basic)
+	if !ok || basic.Info()&(types.IsInteger|types.IsBoolean) == 0 || c.archFamily() != "riscv64" {
+		return ""
+	}
+	size := c.targetData.TypeAllocSize(c.getLLVMType(typ))
+	switch {
+	case size >= 8:
+		return ""
+	case size < 4 && basic.Info()&(types.IsUnsigned|types.IsBoolean) != 0:
+		return "zeroext"
+	default:
+		// This includes unsigned 32-bit integers.
+		return "signext"
+	}
+}
+
+// extendCallIntegers copies the integerExtension attributes to all calls. LLVM
+// ignores those of the function if linking changes its signature.
+func (c *context) extendCallIntegers() {
+	if c.archFamily() != "riscv64" {
+		return
+	}
+	for fn := c.mod.FirstFunction(); !fn.IsNil(); fn = llvm.NextFunction(fn) {
+		for i := 0; i <= fn.ParamsCount(); i++ {
+			for _, name := range []string{"signext", "zeroext"} {
+				attr := fn.GetEnumAttributeAtIndex(i, llvm.AttributeKindID(name))
+				if attr.IsNil() {
+					continue
+				}
+				for use := fn.FirstUse(); !use.IsNil(); use = use.NextUse() {
+					call := use.User()
+					if !call.IsACallInst().IsNil() && call.CalledValue() == fn && i < call.OperandsCount() {
+						call.AddCallSiteAttribute(i, attr)
+					}
+				}
+			}
+		}
+	}
+}
+
 // getFunction returns the LLVM function for the given *ssa.Function, creating
 // it if needed. It can later be filled with context.createFunction().
 func (c *context) getFunction(fn *ssa.Function) (llvm.Type, llvm.Value) {
@@ -121,6 +164,7 @@ func (c *context) getFunction(fn *ssa.Function) (llvm.Type, llvm.Value) {
 
 	abi := c.getFunctionABI(fn.Signature, info.isExported())
 	retType := abi.resultType
+	isCFunction := info.isExported() && !strings.HasPrefix(info.linkName, "llvm.")
 
 	var paramInfos []paramInfo
 	if abi.indirectResult {
@@ -140,7 +184,11 @@ func (c *context) getFunction(fn *ssa.Function) (llvm.Type, llvm.Value) {
 				flags:    paramIsGoParam | paramIsReadonly | paramIsIndirect,
 			})
 		} else {
-			paramInfos = append(paramInfos, c.expandDirectFormalParamType(abi.params[i].llvmType, param.Name(), param.Type())...)
+			expanded := c.expandDirectFormalParamType(abi.params[i].llvmType, param.Name(), param.Type())
+			if isCFunction && len(expanded) == 1 {
+				expanded[0].extension = c.integerExtension(param.Type())
+			}
+			paramInfos = append(paramInfos, expanded...)
 		}
 	}
 
@@ -189,12 +237,20 @@ func (c *context) getFunction(fn *ssa.Function) (llvm.Type, llvm.Value) {
 		llvmFn.AddFunctionAttr(c.ctx.CreateStringAttribute(llvmutil.WritesConsoleOnlyAttrName, ""))
 	}
 	c.addStandardDeclaredAttributes(llvmFn)
+	if isCFunction && fn.Signature.Results().Len() == 1 {
+		if attr := c.integerExtension(fn.Signature.Results().At(0).Type()); attr != "" {
+			llvmFn.AddAttributeAtIndex(0, c.ctx.CreateEnumAttribute(llvm.AttributeKindID(attr), 0))
+		}
+	}
 
 	dereferenceableOrNullKind := llvm.AttributeKindID("dereferenceable_or_null")
 	for i, paramInfo := range paramInfos {
 		if paramInfo.elemSize != 0 {
 			dereferenceableOrNull := c.ctx.CreateEnumAttribute(dereferenceableOrNullKind, paramInfo.elemSize)
 			llvmFn.AddAttributeAtIndex(i+1, dereferenceableOrNull)
+		}
+		if paramInfo.extension != "" {
+			llvmFn.AddAttributeAtIndex(i+1, c.ctx.CreateEnumAttribute(llvm.AttributeKindID(paramInfo.extension), 0))
 		}
 		if info.isNoEscape() && paramInfo.flags&paramIsGoParam != 0 && paramInfo.llvmType.TypeKind() == llvm.PointerTypeKind {
 			// Parameters to functions with a //go:noescape parameter should get

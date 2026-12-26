@@ -84,6 +84,8 @@ malloc/free stress: ok
 malloc zero: ok
 calloc overflow: true
 returned pointer: 111 222 false
+truncated argument: 5 6
+truncated result: true
 EINVAL: true
 EAGAIN: true
 copied string: foobar

@@ -220,6 +220,10 @@ func main() {
 	a, b := returnedPointer(111), returnedPointer(222)
 	println("returned pointer:", *a, *b, a == b)
 
+	// The upper bits must not leak when a 64-bit integer is truncated.
+	println("truncated argument:", widenTruncated(wideInt), addTruncated(wideInt))
+	println("truncated result:", C.callTruncate(C.longlong(wideInt)) != 0)
+
 	// Check that errno is returned from the second return value, and that it
 	// matches the errno value that was just set.
 	_, errno := C.set_errno(C.EINVAL)
@@ -256,6 +260,24 @@ func printUnion(union C.joined_t) C.joined_t {
 	*union.unionfield_f() = 6.28
 	println("union f:", *union.unionfield_f())
 	return union
+}
+
+var wideInt int64 = 0x12345678_00000005
+
+//go:noinline
+func widenTruncated(n int64) C.long {
+	return C.widenInt(C.int(n))
+}
+
+//go:noinline
+func addTruncated(n int64) C.long {
+	return C.addStruct(C.int(n), C.smallStruct{a: 1})
+}
+
+//go:noinline
+//export truncate64
+func truncate64(n int64) int32 {
+	return int32(n)
 }
 
 //export mul
