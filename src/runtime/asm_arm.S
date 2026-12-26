@@ -46,6 +46,7 @@ tinygo_longjmp:
 #else
     ldr r11, [r0, #8] // frame pointer
 #endif
+    ldr r6, [r0, #12] // base pointer
     ldm r0, {r0, r1}
     mov sp, r0 // jumpSP
     mov pc, r1 // jumpPC

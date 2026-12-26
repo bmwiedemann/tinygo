@@ -6,7 +6,7 @@ import "device/riscv"
 
 const zeroSizeAllocPtr uintptr = 0xffff_fff0 // should be unused on most RISC-V chips
 
-const deferExtraRegs = 1 // the frame pointer
+const deferExtraRegs = 2 // the frame and base pointer
 
 const callInstSize = 4 // 8 without relaxation, maybe 4 with relaxation
 

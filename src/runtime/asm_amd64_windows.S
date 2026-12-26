@@ -28,5 +28,6 @@ tinygo_longjmp:
     // jump from here, so we use rax as the temporary value for jumpPC.
     movq 0(%rcx), %rsp // jumpSP
     movq 16(%rcx), %rbp // frame pointer
+    movq 24(%rcx), %rbx // base pointer
     movq 8(%rcx), %rax // jumpPC
     jmpq *%rax

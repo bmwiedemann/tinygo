@@ -62,8 +62,8 @@ func (b *builder) deferInitFunc() {
 		// This assumes that the stack pointer doesn't move outside of the
 		// function prologue/epilogue (an invariant maintained by TinyGo but
 		// possibly broken by the C alloca function).
-		// The setjmp-like inline assembly saves the frame pointer, or marks it
-		// as clobbered.
+		// The setjmp-like inline assembly saves the frame pointer and, where
+		// LLVM uses one, the base pointer.
 		deferFrameType := b.getLLVMRuntimeType("deferFrame")
 		b.deferFrame = b.CreateAlloca(deferFrameType, "deferframe.buf")
 		// The field index must match the DeferPtr field in runtime.deferFrame,
@@ -151,13 +151,15 @@ movl %ebp, 20(%ebx)
 	case "x86_64":
 		asmString = `
 leaq 1f(%rip), %rax
-movq %rax, 8(%rbx)
-movq %rbp, 16(%rbx)
+movq %rax, 8(%rdi)
+movq %rbp, 16(%rdi)
+movq %rbx, 24(%rdi)
 xorq %rax, %rax
 1:`
-		// rbp is saved and restored by tinygo_longjmp rather than clobbered,
-		// because it is reserved when the function keeps a frame pointer.
-		constraints = "={rax},{rbx},~{rbx},~{rcx},~{rdx},~{rsi},~{rdi},~{r8},~{r9},~{r10},~{r11},~{r12},~{r13},~{r14},~{r15},~{xmm0},~{xmm1},~{xmm2},~{xmm3},~{xmm4},~{xmm5},~{xmm6},~{xmm7},~{xmm8},~{xmm9},~{xmm10},~{xmm11},~{xmm12},~{xmm13},~{xmm14},~{xmm15},~{xmm16},~{xmm17},~{xmm18},~{xmm19},~{xmm20},~{xmm21},~{xmm22},~{xmm23},~{xmm24},~{xmm25},~{xmm26},~{xmm27},~{xmm28},~{xmm29},~{xmm30},~{xmm31},~{fpsr},~{fpcr},~{flags},~{dirflag},~{memory}"
+		// rbp and rbx are saved and restored by tinygo_longjmp rather than
+		// clobbered, because they are reserved when the function keeps a frame
+		// or base pointer.
+		constraints = "={rax},{rdi},~{rcx},~{rdx},~{rsi},~{rdi},~{r8},~{r9},~{r10},~{r11},~{r12},~{r13},~{r14},~{r15},~{xmm0},~{xmm1},~{xmm2},~{xmm3},~{xmm4},~{xmm5},~{xmm6},~{xmm7},~{xmm8},~{xmm9},~{xmm10},~{xmm11},~{xmm12},~{xmm13},~{xmm14},~{xmm15},~{xmm16},~{xmm17},~{xmm18},~{xmm19},~{xmm20},~{xmm21},~{xmm22},~{xmm23},~{xmm24},~{xmm25},~{xmm26},~{xmm27},~{xmm28},~{xmm29},~{xmm30},~{xmm31},~{fpsr},~{fpcr},~{flags},~{dirflag},~{memory}"
 		// This list doesn't include AVX/AVX512 registers because TinyGo
 		// doesn't currently enable support for AVX instructions.
 	case "arm":
@@ -165,12 +167,13 @@ xorq %rax, %rax
 		// always 4 bytes ahead on ARM. The PC that is stored always points
 		// to the instruction just after the assembly fragment so that
 		// tinygo_longjmp lands at the correct instruction.
-		// The frame pointer is saved and restored by tinygo_longjmp: r7 in
-		// Thumb mode and r11 in ARM mode.
+		// The frame pointer (r7 in Thumb mode, r11 in ARM mode) and the base
+		// pointer (r6) are saved and restored by tinygo_longjmp.
 		if b.isThumb() {
 			// Instructions are 2 bytes in size.
 			asmString = `
 str r7, [r1, #8]
+str r6, [r1, #12]
 movs r0, #0
 mov r2, pc
 str r2, [r1, #4]`
@@ -178,10 +181,11 @@ str r2, [r1, #4]`
 			// Instructions are 4 bytes in size.
 			asmString = `
 str r11, [r1, #8]
+str r6, [r1, #12]
 str pc, [r1, #4]
 movs r0, #0`
 		}
-		constraints = "={r0},{r1},~{r1},~{r2},~{r3},~{r4},~{r5},~{r6},~{r8},~{r9},~{r10},~{r12},~{lr},~{q0},~{q1},~{q2},~{q3},~{q4},~{q5},~{q6},~{q7},~{q8},~{q9},~{q10},~{q11},~{q12},~{q13},~{q14},~{q15},~{cpsr},~{memory}"
+		constraints = "={r0},{r1},~{r1},~{r2},~{r3},~{r4},~{r5},~{r8},~{r9},~{r10},~{r12},~{lr},~{q0},~{q1},~{q2},~{q3},~{q4},~{q5},~{q6},~{q7},~{q8},~{q9},~{q10},~{q11},~{q12},~{q13},~{q14},~{q15},~{cpsr},~{memory}"
 		if b.isThumb() {
 			constraints += ",~{r11}"
 		} else {
@@ -191,13 +195,13 @@ movs r0, #0`
 		asmString = `
 adr x2, 1f
 str x2, [x1, #8]
-str x29, [x1, #16]
+stp x29, x19, [x1, #16]
 mov x0, #0
 1:
 `
-		constraints = "={x0},{x1},~{x1},~{x2},~{x3},~{x4},~{x5},~{x6},~{x7},~{x8},~{x9},~{x10},~{x11},~{x12},~{x13},~{x14},~{x15},~{x16},~{x17},~{x19},~{x20},~{x21},~{x22},~{x23},~{x24},~{x25},~{x26},~{x27},~{x28},~{lr},~{q0},~{q1},~{q2},~{q3},~{q4},~{q5},~{q6},~{q7},~{q8},~{q9},~{q10},~{q11},~{q12},~{q13},~{q14},~{q15},~{q16},~{q17},~{q18},~{q19},~{q20},~{q21},~{q22},~{q23},~{q24},~{q25},~{q26},~{q27},~{q28},~{q29},~{q30},~{nzcv},~{ffr},~{memory}"
-		// The frame pointer is saved and restored by tinygo_longjmp, as it is
-		// reserved wherever frame pointers are kept.
+		constraints = "={x0},{x1},~{x1},~{x2},~{x3},~{x4},~{x5},~{x6},~{x7},~{x8},~{x9},~{x10},~{x11},~{x12},~{x13},~{x14},~{x15},~{x16},~{x17},~{x20},~{x21},~{x22},~{x23},~{x24},~{x25},~{x26},~{x27},~{x28},~{lr},~{q0},~{q1},~{q2},~{q3},~{q4},~{q5},~{q6},~{q7},~{q8},~{q9},~{q10},~{q11},~{q12},~{q13},~{q14},~{q15},~{q16},~{q17},~{q18},~{q19},~{q20},~{q21},~{q22},~{q23},~{q24},~{q25},~{q26},~{q27},~{q28},~{q29},~{q30},~{nzcv},~{ffr},~{memory}"
+		// The frame pointer and base pointer (x19) are saved and restored by
+		// tinygo_longjmp, as they are reserved in functions that need them.
 		if b.GOOS != "darwin" && b.GOOS != "windows" {
 			// x18 is reserved on MacOS and Windows, and clobbering it there
 			// warns that it may not be preserved across the asm statement.
@@ -225,14 +229,16 @@ ldi r24, 0
 		asmString = `
 .set noat
 sw $$fp, 8($$5)
+sw $$s7, 12($$5)
 move $$4, $$zero
 jal 1f
 1:
 addiu $$ra, 8
 sw $$ra, 4($$5)
 .set at`
-		constraints = "={$4},{$5},~{$1},~{$2},~{$3},~{$5},~{$6},~{$7},~{$8},~{$9},~{$10},~{$11},~{$12},~{$13},~{$14},~{$15},~{$16},~{$17},~{$18},~{$19},~{$20},~{$21},~{$22},~{$23},~{$24},~{$25},~{$26},~{$27},~{$28},~{$29},~{$31},~{memory}"
-		// The frame pointer ($30) is saved and restored by tinygo_longjmp.
+		constraints = "={$4},{$5},~{$1},~{$2},~{$3},~{$5},~{$6},~{$7},~{$8},~{$9},~{$10},~{$11},~{$12},~{$13},~{$14},~{$15},~{$16},~{$17},~{$18},~{$19},~{$20},~{$21},~{$22},~{$24},~{$25},~{$26},~{$27},~{$28},~{$29},~{$31},~{memory}"
+		// The frame pointer ($30) and base pointer ($23) are saved and restored
+		// by tinygo_longjmp.
 		if !strings.Contains(b.Features, "+soft-float") {
 			// Using floating point registers together with GOMIPS=softfloat
 			// results in a crash: "This value type is not natively supported!"
@@ -245,6 +251,7 @@ sw $$ra, 4($$5)
 la a2, 1f
 sw a2, 4(a1)
 sw s0, 8(a1)
+sw s1, 12(a1)
 li a0, 0
 1:`
 		} else {
@@ -252,12 +259,13 @@ li a0, 0
 la a2, 1f
 sd a2, 8(a1)
 sd s0, 16(a1)
+sd s1, 24(a1)
 li a0, 0
 1:`
 		}
-		// The frame pointer (s0) is saved and restored by tinygo_longjmp, as it
-		// is reserved when the function keeps a frame pointer.
-		constraints = "={a0},{a1},~{a1},~{a2},~{a3},~{a4},~{a5},~{a6},~{a7},~{s1},~{s2},~{s3},~{s4},~{s5},~{s6},~{s7},~{s8},~{s9},~{s10},~{s11},~{t0},~{t1},~{t2},~{t3},~{t4},~{t5},~{t6},~{ra},~{f0},~{f1},~{f2},~{f3},~{f4},~{f5},~{f6},~{f7},~{f8},~{f9},~{f10},~{f11},~{f12},~{f13},~{f14},~{f15},~{f16},~{f17},~{f18},~{f19},~{f20},~{f21},~{f22},~{f23},~{f24},~{f25},~{f26},~{f27},~{f28},~{f29},~{f30},~{f31},~{memory}"
+		// The frame pointer (s0) and base pointer (s1) are saved and restored by
+		// tinygo_longjmp, as they are reserved in functions that need them.
+		constraints = "={a0},{a1},~{a1},~{a2},~{a3},~{a4},~{a5},~{a6},~{a7},~{s2},~{s3},~{s4},~{s5},~{s6},~{s7},~{s8},~{s9},~{s10},~{s11},~{t0},~{t1},~{t2},~{t3},~{t4},~{t5},~{t6},~{ra},~{f0},~{f1},~{f2},~{f3},~{f4},~{f5},~{f6},~{f7},~{f8},~{f9},~{f10},~{f11},~{f12},~{f13},~{f14},~{f15},~{f16},~{f17},~{f18},~{f19},~{f20},~{f21},~{f22},~{f23},~{f24},~{f25},~{f26},~{f27},~{f28},~{f29},~{f30},~{f31},~{memory}"
 	default:
 		b.addError(b.fn.Pos(), "unknown architecture for defer: "+b.archFamily())
 	}

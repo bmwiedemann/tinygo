@@ -41,5 +41,6 @@ tinygo_longjmp:
     lw $sp, 0($a0) // jumpSP
     lw $a1, 4($a0) // jumpPC
     lw $fp, 8($a0) // frame pointer
+    lw $s7, 12($a0) // base pointer
     jr $a1
     nop

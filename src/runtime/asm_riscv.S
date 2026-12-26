@@ -52,4 +52,5 @@ tinygo_longjmp:
     LREG sp, 0(a0)         // jumpSP
     LREG a1, REGSIZE(a0)   // jumpPC
     LREG s0, 2*REGSIZE(a0) // frame pointer
+    LREG s1, 3*REGSIZE(a0) // base pointer
     jr a1
