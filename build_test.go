@@ -465,16 +465,18 @@ func TestBuild(t *testing.T) {
 			emuCheck(t, options)
 			runTest("cgo/", options, t, nil, nil)
 		})
-		t.Run("RISCV64Linux-scheduler=tasks", func(t *testing.T) {
-			// The other Linux tests use the threads scheduler.
-			t.Parallel()
-			options := optionsFromOSARCH("linux/riscv64", sema)
-			options.Scheduler = "tasks"
-			emuCheck(t, options)
-			runTest("cgo/", options, t, nil, nil)
-			runTest("goroutines.go", options, t, nil, nil)
-		})
-		for _, target := range []string{"cortex-m-qemu", "linux/386", "linux/amd64", "linux/arm/6", "linux/arm64", "linux/mips/hardfloat", "linux/riscv64", "riscv-qemu"} {
+		for _, name := range []string{"PPC64LELinux", "RISCV64Linux"} {
+			t.Run(name+"-scheduler=tasks", func(t *testing.T) {
+				// The other Linux tests use the threads scheduler.
+				t.Parallel()
+				options := optionsFromOSARCH(supportedLinuxArches[name], sema)
+				options.Scheduler = "tasks"
+				emuCheck(t, options)
+				runTest("cgo/", options, t, nil, nil)
+				runTest("goroutines.go", options, t, nil, nil)
+			})
+		}
+		for _, target := range []string{"cortex-m-qemu", "linux/386", "linux/amd64", "linux/arm/6", "linux/arm64", "linux/mips/hardfloat", "linux/ppc64le", "linux/riscv64", "riscv-qemu"} {
 			t.Run("cgo-framepointer-"+target, func(t *testing.T) {
 				t.Parallel()
 				options := optionsFromTarget(target, sema)
@@ -491,6 +493,9 @@ func TestBuild(t *testing.T) {
 			// musl that TinyGo builds. This needs the glibc development
 			// files (crt1.o, libc.so and the headers).
 			t.Parallel()
+			if runtime.GOARCH != "amd64" && runtime.GOARCH != "arm64" {
+				t.Skip("-libc=glibc is not supported on " + runtime.GOARCH)
+			}
 			if _, err := compileopts.GlibcLibDir(runtime.GOARCH); err != nil {
 				t.Skip(err)
 			}
@@ -760,7 +765,7 @@ func runPlatTests(options compileopts.Options, tests []platTest, t *testing.T) {
 			case "concurrency/", "finalizerinvariants.go", "finalizerlarge.go", "interface-blank.go", "languageall/":
 				testOptions.Tags = append(append([]string(nil), options.Tags...), "runtime_asserts")
 			}
-			if testOptions.Target == "simavr" && (name == "math.go" || name == "string.go") {
+			if testOptions.Target == "simavr" && (name == "calls.go" || name == "math.go" || name == "string.go") {
 				// These tests exceed simavr's default 384-byte goroutine stack.
 				testOptions.StackSize = 512
 			}

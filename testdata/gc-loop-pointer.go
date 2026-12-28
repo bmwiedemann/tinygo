@@ -23,8 +23,24 @@ func reuse(n int) {
 	}
 }
 
-// The compiler may only keep a pointer to outside of the object in this loop.
-//
+// The compiler may only keep a pointer to outside of the object in these loops.
+
+//go:noinline
+func compare(n int) bool {
+	want := string(makeBytes(n, 1))
+	ok := true
+	for i := 0; i < n; i++ {
+		got := string(makeBytes(i, 1))
+		if i%10 == 0 {
+			reuse(n)
+		}
+		if got != want[:i] {
+			ok = false
+		}
+	}
+	return ok
+}
+
 //go:noinline
 func previous(n int) bool {
 	b := makeBytes(n, 1)
@@ -41,5 +57,6 @@ func previous(n int) bool {
 }
 
 func main() {
+	println("compare:", compare(50))
 	println("previous:", previous(33))
 }

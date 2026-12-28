@@ -122,6 +122,10 @@ func main() {
 	err = deepForwardEscape()
 	clobberStack()
 	println("deep forward:", err.(*multiReturnErr).x[1])
+
+	// array parameters must not overwrite saved registers or lose floats
+	testArrayParam(1, 2, 3, 4)
+	testMixedArrayParam(3)
 }
 
 type multiReturnErr struct{ x [4]int }
@@ -480,4 +484,42 @@ func testDeferElse(b bool) (r int) {
 	}
 
 	return 1
+}
+
+//go:noinline
+func testArrayParam(a, b, c, d int) {
+	var array [16]byte
+	sum := 0
+	for i := 0; i < 3; i++ {
+		array[i] = byte(a)
+		a, b, c, d = b+i, c+a, d+b, a+c
+		sum += arrayParam(&sum, array)
+	}
+	println("array param:", a, b, c, d, sum)
+}
+
+//go:noinline
+func arrayParam(p *int, array [16]byte) int {
+	return *p + int(array[0]) + int(array[15])
+}
+
+type mixedArray [1]struct {
+	floats [15]float32
+	ptr    *int
+}
+
+//go:noinline
+func testMixedArrayParam(n int) {
+	var array mixedArray
+	for i := range array[0].floats {
+		array[0].floats[i] = float32(i)
+	}
+	for i := 0; i < n; i++ {
+		mixedArrayFuncs[i%len(mixedArrayFuncs)](array)
+	}
+}
+
+var mixedArrayFuncs = []func(mixedArray){
+	func(a mixedArray) { println("mixed array param:", int(a[0].floats[14]), a[0].ptr == nil) },
+	func(a mixedArray) { println("mixed array param:", int(a[0].floats[12]), a[0].ptr == nil) },
 }

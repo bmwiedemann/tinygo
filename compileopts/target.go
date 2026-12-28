@@ -508,6 +508,11 @@ func defaultTarget(options *Options) (*TargetSpec, error) {
 		default:
 			return nil, fmt.Errorf("invalid GOMIPS=%s: must be hardfloat or softfloat", options.GOMIPS)
 		}
+	case "ppc64le":
+		// This is POWER8, like GOPPC64=power8, the default in Go.
+		llvmarch = "powerpc64le"
+		spec.CPU = "ppc64le"
+		spec.Features = "+64bit-support,+allow-unaligned-fp-access,+altivec,+bpermd,+cmpb,+crbits,+crypto,+direct-move,+extdiv,+fcpsgn,+fpcvt,+fprnd,+fpu,+fre,+fres,+frsqrte,+frsqrtes,+fsqrt,+fuse-addi-load,+fuse-addis-load,+fusion,+hard-float,+htm,+icbt,+isa-v206-instructions,+isa-v207-instructions,+isel,+ldbrx,+lfiwax,+mfocrf,+partword-atomics,+popcntd,+power8-altivec,+power8-vector,+predictable-select-expensive,+quadword-atomics,+recipprec,+stfiwx,+two-const-nr,+vsx"
 	case "riscv64":
 		// This matches GORISCV64=rva20u64, the default in Go.
 		llvmarch = "riscv64"
@@ -714,6 +719,8 @@ func defaultTarget(options *Options) (*TargetSpec, error) {
 				spec.Emulator = "qemu-mips {}"
 			case "mipsle":
 				spec.Emulator = "qemu-mipsel {}"
+			case "ppc64le":
+				spec.Emulator = "qemu-ppc64le {}"
 			case "riscv64":
 				spec.Emulator = "qemu-riscv64 {}"
 			}

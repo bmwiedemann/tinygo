@@ -523,7 +523,7 @@ func rulesFor(target targetInfo, opts options, hostOS string) ruleSet {
 	r.stackSizeMB("encoding/json/jsontext", 20)
 	r.stackSizeMB("encoding/json/v2", 20)
 	r.stackSizeMB("encoding/xml", 16)
-	r.stackSizeMB("fmt", 1)
+	r.stackSizeMB("fmt", 2)
 	r.stackSizeMB("go/build/constraint", 1)
 	r.stackSizeMB("go/parser", 256)
 	r.stackSizeMB("go/printer", 1)

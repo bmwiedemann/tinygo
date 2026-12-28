@@ -96,6 +96,7 @@ var supportedLinuxArches = map[string]string{
 	"ARMLinux":     "linux/arm/6",
 	"ARM64Linux":   "linux/arm64",
 	"MIPSLinux":    "linux/mips/hardfloat",
+	"PPC64LELinux": "linux/ppc64le",
 	"RISCV64Linux": "linux/riscv64",
 }
 

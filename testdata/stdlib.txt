@@ -4,3 +4,5 @@ stderr: /dev/stderr
 pseudorandom number: 1298498081
 strings.IndexByte: 2
 strings.Replace: An-example-string
+crc32 IEEE: 2533326587
+crc32 Castagnoli: 3109806145

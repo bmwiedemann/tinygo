@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"hash/crc32"
 	"math/rand"
 	"os"
 	"strings"
@@ -34,6 +35,11 @@ func main() {
 	time.Sleep(time.Millisecond)
 	time.Sleep(-1) // negative sleep should return immediately
 	time.LoadLocation("UTC")
+
+	// hash/crc32, with a buffer that is long enough for vector instructions
+	data := []byte(strings.Repeat("TinyGo", 50))
+	fmt.Println("crc32 IEEE:", crc32.ChecksumIEEE(data[1:]))
+	fmt.Println("crc32 Castagnoli:", crc32.Checksum(data[1:], crc32.MakeTable(crc32.Castagnoli)))
 
 	// Exit the program normally.
 	os.Exit(0)

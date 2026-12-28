@@ -173,8 +173,8 @@ var libMusl = Library{
 			globs = append([]string{"thread/" + arch + "/*.c"}, globs...)
 		}
 
-		if arch != "mips" {
-			// There is no process/mips directory.
+		if arch != "mips" && arch != "powerpc64" {
+			// There is no process directory for these.
 			globs = append([]string{"process/" + arch + "/*.s"}, globs...)
 		}
 

@@ -34,6 +34,15 @@ entry:
   ret i32 %1
 }
 
+declare void @externFloats([4 x float], i32 signext) #1
+
+; Function Attrs: nounwind
+define hidden void @main.internalFloats([4 x float] %a.x, ptr %context) unnamed_addr #0 {
+entry:
+  call void @externFloats([4 x float] %a.x, i32 signext 1) #2
+  ret void
+}
+
 attributes #0 = { nounwind "target-features"="+64bit,+a,+c,+d,+f,+m,+zaamo,+zalrsc,+zcd,+zicsr,+zifencei,+zmmul,-relax" }
 attributes #1 = { "target-features"="+64bit,+a,+c,+d,+f,+m,+zaamo,+zalrsc,+zcd,+zicsr,+zifencei,+zmmul,-relax" }
 attributes #2 = { nounwind }

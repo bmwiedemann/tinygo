@@ -27,3 +27,7 @@ phi nil: true
 loop allocation: 3
 interface return: 49
 deep forward: 50
+array param: 10 13 16 13 7
+mixed array param: 14 true
+mixed array param: 12 true
+mixed array param: 14 true

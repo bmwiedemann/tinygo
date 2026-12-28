@@ -220,6 +220,7 @@ func TestCompiler(t *testing.T) {
 		{"inlineasm-riscv.go", "riscv-qemu", ""},
 		{"cabi.go", "maixbit", ""},
 		{"cabi.go", "cortex-m-qemu", ""},
+		{"cabi.go", "linux-ppc64le", ""},
 	}
 	if goMinor >= 27 {
 		tests = append(tests, testCase{"go1.27.go", "", ""})
@@ -239,6 +240,9 @@ func TestCompiler(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			options := &compileopts.Options{
 				Target: targetString,
+			}
+			if goarch, ok := strings.CutPrefix(targetString, "linux-"); ok {
+				options = &compileopts.Options{GOOS: "linux", GOARCH: goarch}
 			}
 			if tc.scheduler != "" {
 				options.Scheduler = tc.scheduler

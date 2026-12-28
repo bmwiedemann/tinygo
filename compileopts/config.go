@@ -205,11 +205,13 @@ func (c *Config) LLVMOptions() []string {
 	if c.NeedsStackObjects() {
 		return nil // doesn't look for pointers in registers
 	}
-	return []string{
-		// Loop strength reduction may keep only a pointer to outside of an
-		// object, which the garbage collector doesn't see as a reference.
-		"-disable-lsr",
+	// These passes may keep only a pointer to outside of an object, which the
+	// garbage collector doesn't see as a reference.
+	options := []string{"-disable-lsr"}
+	if c.GOARCH() == "ppc64le" {
+		options = append(options, "-disable-ppc-instr-form-prep", "-ppc-gep-opt=false")
 	}
+	return options
 }
 
 // Scheduler returns the scheduler implementation. Valid values are "none",
@@ -376,7 +378,11 @@ func CanonicalArchName(triple string) string {
 // MuslArchitecture returns the architecture name as used in musl libc. It is
 // usually the same as the first part of the LLVM triple, but not always.
 func MuslArchitecture(triple string) string {
-	return CanonicalArchName(triple)
+	arch := CanonicalArchName(triple)
+	if arch == "powerpc64le" {
+		return "powerpc64" // supports both byte orders
+	}
+	return arch
 }
 
 // Returns true if the libc needs to include malloc, for the libcs where this

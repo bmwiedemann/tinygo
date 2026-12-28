@@ -29,6 +29,9 @@ var stdlibAliases = map[string]string{
 	"crypto/aes.decryptBlockAsm": "crypto/aes.decryptBlock",
 	"crypto/aes.encryptBlockAsm": "crypto/aes.encryptBlock",
 
+	// hash/crc32 package
+	"hash/crc32.ppc64SlicingUpdateBy8": "hash/crc32.slicingUpdate",
+
 	// math package
 	"math.archHypot": "math.hypot",
 	"math.archMax":   "math.max",

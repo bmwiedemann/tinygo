@@ -11,6 +11,12 @@
 #include <ucontext.h>
 #include <string.h>
 
+#if defined(__powerpc64__)
+// Indexes in gp_regs, from arch/powerpc/include/uapi/asm/ptrace.h in Linux.
+#define PT_NIP 32
+#define PT_LNK 36
+#endif
+
 void tinygo_handle_fatal_signal(int sig, uintptr_t addr);
 
 // tinygo_sigpanic is defined in Go. It turns a signal into a Go panic
@@ -25,7 +31,7 @@ int tinygo_caught_signal;
 // architecture. Set to 0 on architectures where we can't reliably
 // modify the ucontext to redirect execution.
 static int can_sigpanic(void) {
-#if defined(__x86_64__) || defined(__i386__) || defined(__aarch64__) || defined(__arm64__) || defined(__arm__) || defined(__mips__) || defined(__riscv)
+#if defined(__x86_64__) || defined(__i386__) || defined(__aarch64__) || defined(__arm64__) || defined(__arm__) || defined(__mips__) || defined(__powerpc64__) || defined(__riscv)
 	return 1;
 #else
 	return 0;
@@ -78,6 +84,11 @@ static int redirect_to_sigpanic(int sig, ucontext_t *uctx) {
 		// MIPS: set RA (gregs[31]) to the faulting PC, set PC to sigpanic.
 		uctx->uc_mcontext.gregs[31] = uctx->uc_mcontext.pc;
 		uctx->uc_mcontext.pc = (uintptr_t)&tinygo_sigpanic;
+	#elif defined(__powerpc64__)
+		uctx->uc_mcontext.gp_regs[PT_LNK] = uctx->uc_mcontext.gp_regs[PT_NIP];
+		uctx->uc_mcontext.gp_regs[PT_NIP] = (uintptr_t)&tinygo_sigpanic;
+		// Functions expect their own address in r12, to calculate r2.
+		uctx->uc_mcontext.gp_regs[12] = (uintptr_t)&tinygo_sigpanic;
 	#elif defined(__riscv)
 		uctx->uc_mcontext.__gregs[REG_RA] = uctx->uc_mcontext.__gregs[REG_PC];
 		uctx->uc_mcontext.__gregs[REG_PC] = (uintptr_t)&tinygo_sigpanic;
@@ -126,6 +137,8 @@ static void signal_handler(int sig, siginfo_t *info, void *context) {
 			addr = uctx->uc_mcontext.gregs[REG_EIP];
 		#elif __x86_64__
 			addr = uctx->uc_mcontext.gregs[REG_RIP];
+		#elif defined(__powerpc64__)
+			addr = uctx->uc_mcontext.gp_regs[PT_NIP];
 		#elif defined(__riscv)
 			addr = uctx->uc_mcontext.__gregs[REG_PC];
 		#else // aarch64, mips, maybe others
