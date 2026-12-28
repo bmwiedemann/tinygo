@@ -711,7 +711,7 @@ func (b *builder) expandFormalParam(v llvm.Value) []llvm.Value {
 		}
 	default:
 		// TODO: split small arrays
-		return []llvm.Value{v}
+		return []llvm.Value{b.wrapArrayParam(v)}
 	}
 }
 
@@ -789,6 +789,9 @@ func isRuntimeString(t types.Type) bool {
 // parameter is pointer-like, it will also store the element type for the
 // dereferenceable_or_null attribute.
 func (c *context) getParamInfo(t llvm.Type, name string, goType types.Type) paramInfo {
+	if c.needsArrayParamWrapper(t) {
+		t = c.ctx.StructType([]llvm.Type{t}, false)
+	}
 	info := paramInfo{
 		llvmType: t,
 		name:     name,
@@ -874,7 +877,7 @@ func (b *builder) flattenAggregate(v llvm.Value) []llvm.Value {
 		}
 		return fields
 	default:
-		return []llvm.Value{v}
+		return []llvm.Value{b.wrapArrayParam(v)}
 	}
 }
 
@@ -911,6 +914,29 @@ func (b *builder) collapseFormalParamInternal(t llvm.Type, fields []llvm.Value) 
 			return fields[0], fields[1:]
 		}
 	default:
+		if b.needsArrayParamWrapper(t) {
+			return b.CreateExtractValue(fields[0], 0, ""), fields[1:]
+		}
 		return fields[0], fields[1:]
 	}
+}
+
+// needsArrayParamWrapper returns whether to pass an array inside a struct, as LLVM
+// miscompiles most arrays. See https://github.com/llvm/llvm-project/issues/21461
+func (c *context) needsArrayParamWrapper(t llvm.Type) bool {
+	if c.archFamily() != "powerpc64le" || t.TypeKind() != llvm.ArrayTypeKind {
+		return false
+	}
+	// CGo passes a C struct of floats as an array, which has to stay one to match
+	// the C ABI. LLVM handles these arrays correctly.
+	elemKind := t.ElementType().TypeKind()
+	return elemKind != llvm.FloatTypeKind && elemKind != llvm.DoubleTypeKind
+}
+
+func (b *builder) wrapArrayParam(v llvm.Value) llvm.Value {
+	if !b.needsArrayParamWrapper(v.Type()) {
+		return v
+	}
+	wrapper := b.ctx.StructType([]llvm.Type{v.Type()}, false)
+	return b.CreateInsertValue(llvm.Undef(wrapper), v, 0, "")
 }

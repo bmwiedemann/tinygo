@@ -273,6 +273,32 @@ func (b *builder) createRawSyscall(call *ssa.CallCommon) (llvm.Value, error) {
 		target := llvm.InlineAsm(fnType, "ecall", constraints.String(), true, false, 0, false)
 		return b.CreateCall(fnType, target, args, ""), nil
 
+	case b.GOARCH == "ppc64le" && b.GOOS == "linux":
+		// Source:
+		// https://docs.kernel.org/arch/powerpc/syscall64-abi.html
+		args := []llvm.Value{num}
+		argTypes := []llvm.Type{b.uintptrType}
+		// Constraints will look something like:
+		//   ={r3},{r0},{r3},{r4},{r5},~{r0},~{r4},...
+		var constraints strings.Builder
+		constraints.WriteString("={r3},{r0}")
+		for i, arg := range call.Args[1:] {
+			constraints.WriteString(",{r" + strconv.Itoa(i+3) + "}")
+			llvmValue := b.getValue(arg, getPos(call))
+			args = append(args, llvmValue)
+			argTypes = append(argTypes, llvmValue.Type())
+		}
+		constraints.WriteString(",~{r0},~{r4},~{r5},~{r6},~{r7},~{r8},~{r9},~{r10},~{r11},~{r12},~{cr0},~{ctr},~{xer},~{memory}")
+		// The summary overflow bit of cr0 indicates an error. Negate the result
+		// in that case, to match the other architectures.
+		asm := "sc\n" +
+			"bns+ 1f\n" +
+			"neg 3, 3\n" +
+			"1:"
+		fnType := llvm.FunctionType(b.uintptrType, argTypes, false)
+		target := llvm.InlineAsm(fnType, asm, constraints.String(), true, false, 0, false)
+		return b.CreateCall(fnType, target, args, ""), nil
+
 	default:
 		return llvm.Value{}, b.makeError(call.Pos(), "unknown GOOS/GOARCH for syscall: "+b.GOOS+"/"+b.GOARCH)
 	}

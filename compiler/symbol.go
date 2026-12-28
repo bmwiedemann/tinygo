@@ -119,8 +119,15 @@ func (c *context) integerExtension(typ types.Type) string {
 		case types.Int8, types.Int16:
 			return "signext"
 		case types.Int32, types.Uint32:
-			// https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc#integer-cc
-			if c.archFamily() == "riscv64" {
+			switch c.archFamily() {
+			case "powerpc64le":
+				// Section 2.2.3.3 of https://openpowerfoundation.org/specifications/64bitelfabi/
+				if basic.Kind() == types.Uint32 {
+					return "zeroext"
+				}
+				return "signext"
+			case "riscv64":
+				// https://github.com/riscv-non-isa/riscv-elf-psabi-doc/blob/master/riscv-cc.adoc#integer-cc
 				return "signext"
 			}
 		}

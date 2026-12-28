@@ -255,6 +255,22 @@ li a0, 0
 		// The frame pointer (s0) is saved and restored by tinygo_longjmp, as it
 		// is reserved when the function keeps a frame pointer.
 		constraints = "={a0},{a1},~{a1},~{a2},~{a3},~{a4},~{a5},~{a6},~{a7},~{s1},~{s2},~{s3},~{s4},~{s5},~{s6},~{s7},~{s8},~{s9},~{s10},~{s11},~{t0},~{t1},~{t2},~{t3},~{t4},~{t5},~{t6},~{ra},~{f0},~{f1},~{f2},~{f3},~{f4},~{f5},~{f6},~{f7},~{f8},~{f9},~{f10},~{f11},~{f12},~{f13},~{f14},~{f15},~{f16},~{f17},~{f18},~{f19},~{f20},~{f21},~{f22},~{f23},~{f24},~{f25},~{f26},~{f27},~{f28},~{f29},~{f30},~{f31},~{memory}"
+	case "powerpc64le":
+		// Use bcl to get the current address, as r2 (the TOC pointer) is only
+		// known to be valid if LLVM uses it in this function.
+		asmString = `
+bcl 20, 31, 1f
+1:
+mflr 5
+addi 5, 5, 2f-1b
+std 5, 8(4)
+std 30, 16(4)
+std 31, 24(4)
+li 3, 0
+2:`
+		// The base and frame pointers (r30 and r31) are saved and restored by
+		// tinygo_longjmp, as LLVM reserves them in some functions.
+		constraints = "={r3},{r4},~{r0},~{r4},~{r5},~{r6},~{r7},~{r8},~{r9},~{r10},~{r11},~{r12},~{r14},~{r15},~{r16},~{r17},~{r18},~{r19},~{r20},~{r21},~{r22},~{r23},~{r24},~{r25},~{r26},~{r27},~{r28},~{r29},~{lr},~{ctr},~{xer},~{cr0},~{cr1},~{cr2},~{cr3},~{cr4},~{cr5},~{cr6},~{cr7},~{f0},~{f1},~{f2},~{f3},~{f4},~{f5},~{f6},~{f7},~{f8},~{f9},~{f10},~{f11},~{f12},~{f13},~{f14},~{f15},~{f16},~{f17},~{f18},~{f19},~{f20},~{f21},~{f22},~{f23},~{f24},~{f25},~{f26},~{f27},~{f28},~{f29},~{f30},~{f31},~{v0},~{v1},~{v2},~{v3},~{v4},~{v5},~{v6},~{v7},~{v8},~{v9},~{v10},~{v11},~{v12},~{v13},~{v14},~{v15},~{v16},~{v17},~{v18},~{v19},~{v20},~{v21},~{v22},~{v23},~{v24},~{v25},~{v26},~{v27},~{v28},~{v29},~{v30},~{v31},~{memory}"
 	default:
 		b.addError(b.fn.Pos(), "unknown architecture for defer: "+b.archFamily())
 	}
