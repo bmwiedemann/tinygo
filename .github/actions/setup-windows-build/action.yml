@@ -62,7 +62,7 @@ runs:
       uses: actions/cache/restore@v5
       id: cache-llvm-build
       with:
-        key: llvm-build-22-windows-v1-${{ hashFiles('llvm-version.txt') }}
+        key: llvm-build-22-windows-v2-${{ hashFiles('llvm-version.txt') }}
         path: llvm-build
     - name: Build LLVM
       if: steps.cache-llvm-build.outputs.cache-hit != 'true'
