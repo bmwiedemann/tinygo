@@ -4,6 +4,7 @@
 
 #define _GNU_SOURCE
 #define _XOPEN_SOURCE
+#include <fcntl.h>
 #include <signal.h>
 #include <unistd.h>
 #include <stdint.h>
@@ -156,3 +157,11 @@ void tinygo_register_fatal_signals(void) {
 	sigaction(SIGILL, &act, NULL);
 	sigaction(SIGSEGV, &act, NULL);
 }
+
+#if __linux__
+// On ppc64le, callers of variadic functions must reserve stack space for them, see
+// section 2.2.3.3 of https://openpowerfoundation.org/specifications/64bitelfabi/
+int tinygo_fcntl(int fd, int cmd, int arg) {
+	return fcntl(fd, cmd, arg);
+}
+#endif

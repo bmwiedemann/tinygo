@@ -80,9 +80,9 @@ func libc_getauxval(typ uintptr) *[16]byte
 //export getrandom
 func libc_getrandom(buf unsafe.Pointer, buflen uintptr, flags uint32) int
 
-// int fcntl(int fd, int cmd, int arg);
+// fcntl is variadic, so call the fixed-signature wrapper in runtime_unix.c.
 //
-//export fcntl
+//export tinygo_fcntl
 func libc_fcntl(fd, cmd, arg int32) int32
 
 func fcntl(fd int32, cmd int32, arg int32) (ret int32, errno int32) {
