@@ -196,6 +196,22 @@ func (c *Config) NeedsStackObjects() bool {
 	}
 }
 
+// LLVMOptions returns LLVM command line options for code generation.
+func (c *Config) LLVMOptions() []string {
+	switch c.GC() {
+	case "none", "leaking":
+		return nil
+	}
+	if c.NeedsStackObjects() {
+		return nil // doesn't look for pointers in registers
+	}
+	return []string{
+		// Loop strength reduction may keep only a pointer to outside of an
+		// object, which the garbage collector doesn't see as a reference.
+		"-disable-lsr",
+	}
+}
+
 // Scheduler returns the scheduler implementation. Valid values are "none",
 // "asyncify" and "tasks".
 func (c *Config) Scheduler() string {

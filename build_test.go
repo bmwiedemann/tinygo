@@ -42,6 +42,7 @@ func TestBuild(t *testing.T) {
 		{name: "finalizeridle.go"},
 		{name: "finalizerinvariants.go", schedulers: allSchedulers},
 		{name: "finalizerlarge.go"},
+		{name: "gc-loop-pointer.go", wasmTargets: oneWasmTarget},
 		{name: "gc-register-root.go", schedulers: allSchedulers, wasmTargets: oneWasmTarget},
 		{name: "gc-saved-register.go", schedulers: allSchedulers, wasmTargets: oneWasmTarget},
 		{name: "gc.go", schedulers: allSchedulers, wasmTargets: oneWasmTarget},

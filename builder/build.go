@@ -827,6 +827,7 @@ func Build(pkgName, outpath, tmpdir string, config *compileopts.Config) (*BuildR
 		// Generate output.
 		switch outext {
 		case ".o":
+			llvm.ParseCommandLineOptions(append([]string{"tinygo"}, config.LLVMOptions()...), "")
 			llvmBuf, err := machine.EmitToMemoryBuffer(mod, llvm.ObjectFile)
 			if err != nil {
 				return nil, err
@@ -1067,6 +1068,9 @@ func Build(pkgName, outpath, tmpdir string, config *compileopts.Config) (*BuildR
 				)
 			default:
 				return fmt.Errorf("unknown linker flavor: %s", config.LinkerFlavor())
+			}
+			for _, option := range config.LLVMOptions() {
+				ldflags = append(ldflags, "-mllvm", option)
 			}
 			if config.CodeModel() != "default" {
 				ldflags = append(ldflags,
